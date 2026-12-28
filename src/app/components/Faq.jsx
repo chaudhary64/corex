@@ -77,15 +77,15 @@ const Faq = ({ id, question, answer }) => {
         aria-controls={`faq-panel-${id}`}
         className="w-full flex justify-between items-center gap-4 py-2 text-left cursor-pointer group"
       >
-        <span className="font-bebas-neue text-2xl lg:text-3xl leading-tight">
-          <span className="text-lime mr-3">{number}</span>
+        <span className="font-semibold text-lg leading-tight">
+          <span className="text-smoke text-sm mr-3">{number}</span>
           {question}
         </span>
         <span
           className={`shrink-0 w-9 h-9 rounded-full border border-ink flex items-center justify-center transition-all duration-300 ${
             isOpen
-              ? "bg-lime rotate-45 border-lime"
-              : "group-hover:bg-ink group-hover:text-lime"
+              ? "bg-accent rotate-45 border-accent"
+              : "group-hover:bg-ink group-hover:text-accent"
           }`}
         >
           <FiPlus className="text-base" />

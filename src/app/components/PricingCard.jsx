@@ -25,6 +25,7 @@ const PricingCard = ({
   features,
   cta,
   featured,
+  onSelect,
 }) => {
   const cardRef = useRef(null);
   const priceRef = useRef(null);
@@ -116,11 +117,11 @@ const PricingCard = ({
       className={`relative flex flex-col rounded-2xl border p-7 lg:p-8 transition-colors duration-500 ${
         featured
           ? "bg-ink text-paper border-ink"
-          : "bg-white border-hairline hover:border-lime/80"
+          : "bg-white border-hairline hover:border-accent/80"
       }`}
     >
       {featured && (
-        <span className="absolute top-0 right-6 -translate-y-1/2 bg-lime text-ink eyebrow px-3 py-1.5">
+        <span className="absolute top-0 right-6 -translate-y-1/2 bg-accent text-ink eyebrow px-3 py-1.5">
           Most Popular
         </span>
       )}
@@ -129,7 +130,7 @@ const PricingCard = ({
         {name}
       </span>
 
-      <p className="font-bebas-neue text-6xl lg:text-7xl mt-3 leading-[0.9]">
+      <p className="display text-6xl lg:text-7xl mt-3 leading-[0.9]">
         $<span ref={priceRef}>{price}</span>
         <span
           className={`font-mono text-xs tracking-[0.22em] ml-2 ${
@@ -158,7 +159,7 @@ const PricingCard = ({
           <li key={feature} className="flex items-start gap-3">
             <FiCheck
               size={15}
-              className={`mt-0.5 shrink-0 ${featured ? "text-lime" : "text-ink"}`}
+              className={`mt-0.5 shrink-0 ${featured ? "text-accent" : "text-ink"}`}
             />
             <span
               className={`text-sm leading-relaxed ${
@@ -173,11 +174,11 @@ const PricingCard = ({
 
       {/* mt-auto keeps every button on the same line when the feature lists differ. */}
       <button
-        ref={ctaRef}
+        ref={ctaRef} onClick={onSelect}
         className={`mt-auto w-full px-8 py-4 text-xs font-bold uppercase tracking-[0.2em] transition-colors duration-300 cursor-pointer ${
           featured
-            ? "bg-lime text-ink hover:bg-paper"
-            : "border border-ink hover:bg-ink hover:text-lime"
+            ? "bg-accent text-ink hover:bg-paper"
+            : "border border-ink hover:bg-ink hover:text-white"
         }`}
       >
         {cta}

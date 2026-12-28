@@ -1,57 +1,21 @@
 # CoreX — Premium Training Club
 
-A modern, animation-rich landing page for a premium training club, built with Vite, React, GSAP (ScrollTrigger + SplitText), Lenis smooth scrolling, and Tailwind CSS v4.
+Responsive landing page built with React 19, Vite 8, Tailwind CSS 4 and GSAP.
 
-## Tech Stack
+## Development
 
-- **Vite 8**
-- **React 19**
-- **GSAP** — ScrollTrigger, SplitText, DrawSVGPlugin
-- **Lenis** — buttery smooth scrolling, synced with GSAP ticker
-- **Tailwind CSS v4** — custom design tokens (ink, paper, lime, smoke)
-- **Google Fonts** — Bebas Neue, Inter, JetBrains Mono
-
-## Getting Started
-
-```bash
+```sh
 pnpm install
 pnpm dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173) with your browser to see the result.
+Open [localhost:5173](http://localhost:5173). Run `pnpm lint` and `pnpm build` before deployment. Serve the resulting `dist/` directory from the site root. Use `pnpm preview` to inspect the production build locally.
 
-## Scripts
+## Content and assets
 
-```bash
-pnpm dev      # start the Vite dev server
-pnpm build    # production build
-pnpm preview  # preview the production build
-pnpm lint     # run ESLint
-```
+- `src/app/data/homeData.js` contains membership prices, member stories and FAQs.
+- `src/app/data/club.js` contains sample programs, trial options, tour stops and journal entries. Each trial key matches a plan name.
+- `src/app/components/Hero.jsx` contains club stats and illustrative heart rates. The heart-rate and session charts use sample data.
+- The athlete portraits were generated for this page. Club and member photos are local WebP versions of the original Unsplash assets listed in `public/club/credits.txt`. Font licenses are in `public/fonts/`.
 
-## Project Structure
-
-```
-src/
-├── main.jsx           # Vite entry point
-├── App.jsx            # providers + Loader/Home switch
-└── app/
-    ├── components/    # Home, Loader, Faq, Highlight, Testimonial, WhyUs, Image, ui/
-    ├── context/       # LoadingProvider (asset-aware preloader)
-    ├── data/          # homeData.js — all static site content
-    ├── utils/         # SmoothScroller (Lenis + GSAP integration)
-    └── globals.css    # Tailwind v4 theme + custom tokens/animations
-```
-
-## Features
-
-- Asset-aware preloader with counter animation and progress bar
-- Scroll-triggered reveals across every section (hero, stats, ticker, values, classes, why-us, journal, testimonials, FAQ, CTA)
-- Infinite marquee testimonials and hero ticker ribbon
-- Full-screen mobile nav with clip-path reveal
-- DrawSVG sine-wave footer animation
-- Reduced-motion support for marquee/ticker animations
-
-## Deploy
-
-Build a static production bundle with `pnpm build`, then serve the `dist/` directory from any static host or CDN.
+The tour is a photo slideshow. The visit planner generates a text file in the browser. It does not store personal information, reserve sessions or process payments. Confirm sample program details and the reception process with the club before publishing.

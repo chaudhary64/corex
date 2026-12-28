@@ -1,352 +1,123 @@
-import { useGSAP } from "@gsap/react";
-import gsap from "gsap";
-import { SplitText } from "gsap/SplitText";
-import { useCallback, useEffect, useRef } from "react";
-import { useLenis } from "lenis/react";
-import { DUR, EASE, prefersReduced } from "@/app/utils/motion";
-import { lockPageScroll, unlockPageScroll } from "@/app/utils/scrollLock";
-import { useSectionScroll } from "@/app/utils/useSectionScroll";
+import { useEffect, useRef, useState } from "react";
+import { FiArrowUpRight } from "react-icons/fi";
 import Logo from "./Logo";
 
-const NAV_LINKS = [
-  { label: "Home", id: "home" },
-  { label: "Trainers", id: "trainers" },
-  { label: "Programs", id: "programs" },
-  { label: "Experiences", id: "experiences" },
-  { label: "Pricing", id: "pricing" },
+export const links = [
+  ["home", "Home"], ["programs", "Programs"], ["trainers", "The Club"],
+  ["pricing", "Membership"], ["faq", "FAQ"],
 ];
 
-const MOBILE_NAV_CLOSED = "polygon(100% 0%, 100% 0%, 100% 100%, 100% 100%)";
-const MOBILE_NAV_OPEN = "polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)";
+export default function Nav() {
+  const [open, setOpen] = useState(false);
+  const [surface, setSurface] = useState("");
+  const [hidden, setHidden] = useState(false);
+  const [active, setActive] = useState("home");
+  const toggle = useRef(null);
+  const header = useRef(null);
+  const menu = useRef(null);
+  const pendingHash = useRef(null);
 
-const Z_HEADER = "z-40";
-const Z_MOBILE_NAV = "z-50";
-
-const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-const Nav = () => {
-  const btnMobileRef = useRef(null);
-  const hamburgerRef = useRef(null);
-  const crossRef = useRef(null);
-  const mobileNavRef = useRef(null);
-  const mobileLinksRef = useRef(null);
-  const mobileDescRef = useRef(null);
-
-  const lenis = useLenis();
-
-  const lenisRef = useRef(null);
-
-  const scrollToSection = useSectionScroll();
-
-  const pendingSectionRef = useRef(null);
-  const scrollToRef = useRef(scrollToSection);
+  function handleLink(event) {
+    const link = event.target.closest('a[href^="#"]');
+    if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    pendingHash.current = null;
+    if (!open) return;
+    event.preventDefault();
+    pendingHash.current = link.hash;
+    setOpen(false);
+  }
 
   useEffect(() => {
-    lenisRef.current = lenis;
-    scrollToRef.current = scrollToSection;
-  }, [lenis, scrollToSection]);
-
-  const setMenuOpenState = useCallback((isOpen) => {
-    if (mobileNavRef.current) mobileNavRef.current.inert = !isOpen;
-    hamburgerRef.current?.setAttribute("aria-expanded", String(isOpen));
-  }, []);
+    if (open || !pendingHash.current) return;
+    // Wait for the actual exit transitions, including the staggered links.
+    // With reduced motion there are no transitions to wait for.
+    const animations = menu.current.getAnimations({ subtree: true });
+    let cancelled = false;
+    Promise.allSettled(animations.map(animation => animation.finished)).then(() => {
+      if (cancelled || !pendingHash.current) return;
+      window.location.hash = pendingHash.current;
+      pendingHash.current = null;
+    });
+    return () => { cancelled = true; };
+  }, [open]);
 
   useEffect(() => {
+    if (!open) return;
+    const desktop = window.matchMedia("(min-width: 821px)");
+    const close = () => setOpen(false);
+    desktop.addEventListener("change", close);
+    return () => desktop.removeEventListener("change", close);
+  }, [open]);
 
-    setMenuOpenState(false);
-  }, [setMenuOpenState]);
+  useEffect(() => {
+    const sections = links.map(([id]) => document.getElementById(id));
+    const bar = header.current;
+    let previous = window.scrollY;
+    let travel = 0;
 
-  useGSAP(() => {
-    const mm = gsap.matchMedia();
+    function trackSection() {
+      const height = bar.offsetHeight;
+      const y = Math.max(0, Math.min(window.scrollY, document.documentElement.scrollHeight - window.innerHeight));
+      const delta = y - previous;
+      previous = y;
+      // Accumulate small trackpad movements, restarting when direction changes.
+      if (delta * travel < 0) travel = 0;
+      travel += delta;
+      const heroBottom = sections[0].getBoundingClientRect().bottom;
+      if (heroBottom > 0 || travel <= -12) setHidden(false);
+      else if (delta > 0 && (heroBottom + delta > 0 || travel >= height)) setHidden(true);
 
-    mm.add(
-      {
-        isMobile: "(width < 64rem)",
-        reduce: "(prefers-reduced-motion: reduce)",
-      },
-      (context) => {
-        const { isMobile, reduce } = context.conditions;
-        if (!isMobile) return;
-
-        const reduced = reduce || prefersReduced();
-
-        const mobileSpans = [...mobileLinksRef.current.children];
-
-        const splitedMobileSpans = SplitText.create(mobileSpans, {
-          type: "lines, chars",
-          mask: "lines",
-        });
-        const splitedMobileDesc = SplitText.create(mobileDescRef.current, {
-          type: "lines, chars",
-          linesClass: "overflow-hidden block",
-          mask: "lines",
-        });
-
-        if (reduced) {
-
-          gsap.set(mobileNavRef.current, { clipPath: "none", autoAlpha: 0 });
-        } else {
-          gsap.set(mobileNavRef.current, { clipPath: MOBILE_NAV_CLOSED });
-        }
-
-        gsap.set(crossRef.current, { autoAlpha: 0 });
-        gsap.set(btnMobileRef.current, { autoAlpha: 0 });
-        gsap.set(splitedMobileSpans.chars, { autoAlpha: 0, y: reduced ? 0 : 20 });
-        gsap.set(splitedMobileDesc.chars, { autoAlpha: 0 });
-
-        const showMobileNav = gsap.timeline({
-          paused: true,
-          defaults: { ease: EASE.out },
-          onReverseComplete: () => {
-            unlockPageScroll();
-            lenisRef.current?.start();
-            setMenuOpenState(false);
-
-            const pending = pendingSectionRef.current;
-            pendingSectionRef.current = null;
-            if (pending) {
-
-              hamburgerRef.current?.focus({ preventScroll: true });
-              scrollToRef.current(pending);
-            }
-          },
-        });
-
-        if (reduced) {
-          showMobileNav
-            .to(mobileNavRef.current, { autoAlpha: 1, duration: DUR.quick })
-            .to(crossRef.current, { autoAlpha: 1, duration: DUR.micro }, "<")
-            .to(
-              [
-                btnMobileRef.current,
-                ...splitedMobileSpans.chars,
-                ...splitedMobileDesc.chars,
-              ],
-              { autoAlpha: 1, duration: DUR.quick },
-              "<",
-            );
-        } else {
-          showMobileNav
-            .to(mobileNavRef.current, {
-              clipPath: MOBILE_NAV_OPEN,
-              duration: DUR.state,
-              ease: EASE.inOut,
-            })
-            .to(crossRef.current, { autoAlpha: 1, duration: DUR.state }, "-=0.1")
-            .to(splitedMobileSpans.chars, {
-              autoAlpha: 1,
-              y: 0,
-              duration: DUR.state,
-              stagger: 0.02,
-            })
-            .to(
-              [btnMobileRef.current, ...splitedMobileDesc.chars],
-              { autoAlpha: 1, duration: DUR.state },
-              "<+=0.1",
-            );
-        }
-
-        context.add("open", () => {
-
-          lockPageScroll();
-          lenisRef.current?.stop();
-          setMenuOpenState(true);
-          showMobileNav.timeScale(1).play();
-        });
-
-        context.add("close", () => {
-          showMobileNav.timeScale(1.6).reverse();
-        });
-
-        const isMenuOpen = () => showMobileNav.progress() > 0;
-
-        const onKeyDown = (event) => {
-          if (!isMenuOpen()) return;
-
-          if (event.key === "Escape") {
-            event.preventDefault();
-            context.close();
-
-            hamburgerRef.current?.focus();
-            return;
-          }
-
-          if (event.key !== "Tab") return;
-
-          const panel = mobileNavRef.current;
-          if (!panel) return;
-
-          const items = [...panel.querySelectorAll(FOCUSABLE)].filter(
-            (el) => el.getClientRects().length > 0,
-          );
-          if (!items.length) return;
-
-          const first = items[0];
-          const last = items[items.length - 1];
-          const active = document.activeElement;
-
-          if (event.shiftKey && (!panel.contains(active) || active === first)) {
-            event.preventDefault();
-            last.focus();
-          } else if (
-            !event.shiftKey &&
-            (!panel.contains(active) || active === last)
-          ) {
-            event.preventDefault();
-            first.focus();
-          }
-        };
-
-        const openMenu = context.open;
-        const closeMenu = context.close;
-
-        hamburgerRef.current?.addEventListener("click", openMenu);
-        crossRef.current?.addEventListener("click", closeMenu);
-        document.addEventListener("keydown", onKeyDown);
-
-        return () => {
-          document.removeEventListener("keydown", onKeyDown);
-
-          hamburgerRef.current?.removeEventListener("click", openMenu);
-          crossRef.current?.removeEventListener("click", closeMenu);
-
-          setMenuOpenState(false);
-          unlockPageScroll();
-          lenisRef.current?.start();
-        };
-      },
-    );
-
+      setSurface(heroBottom <= height ? "frosted" : y > 30 ? "over-hero" : "");
+      const current = sections.filter(section => section.getBoundingClientRect().top <= height + 24);
+      setActive(current.at(-1)?.id ?? "home");
+    }
+    trackSection();
+    window.addEventListener("scroll", trackSection, { passive: true });
+    window.addEventListener("resize", trackSection);
     return () => {
-      mm.revert();
+      window.removeEventListener("scroll", trackSection);
+      window.removeEventListener("resize", trackSection);
     };
   }, []);
 
-  const goToSectionFromMenu = (id) => {
-    pendingSectionRef.current = id;
-    crossRef.current?.click();
-  };
-
   return (
-    <>
-      <header
-        className={`sticky top-0 ${Z_HEADER} bg-paper/85 backdrop-blur-md border-b border-hairline`}
-      >
-        <nav className="w-[90%] max-w-360 mx-auto h-16 lg:h-20 flex items-center justify-between">
-          <Logo className="text-3xl tracking-[0.02em] cursor-pointer" />
-
-          <ul className="hidden lg:flex items-center gap-9">
-            {NAV_LINKS.map((link) => (
-              <li key={link.label}>
-                <a
-                  href={`#${link.id}`}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    scrollToSection(link.id);
-                  }}
-                  className="group relative inline-block text-xs font-semibold uppercase tracking-[0.18em] text-ink/70 hover:text-ink transition-colors duration-300"
-                >
-                  {link.label}
-                  <span className="absolute -bottom-1.5 left-0 w-full h-[2px] bg-lime origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-300"></span>
-                </a>
-              </li>
-            ))}
-          </ul>
-
-          <div className="hidden lg:flex items-center gap-8">
-            <span className="eyebrow text-smoke">+1 (555) 010-2847</span>
-            <button className="bg-ink text-paper text-xs font-bold uppercase tracking-[0.18em] px-8 py-3.5 hover:bg-lime hover:text-ink transition-colors duration-300 cursor-pointer">
-              Join Now
-            </button>
-          </div>
-
-          <button
-            ref={hamburgerRef}
-            className="cursor-pointer lg:hidden text-ink p-1"
-            aria-label="Open menu"
-            aria-controls="mobile-menu"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              className="h-6 w-6"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M4 6h16M4 12h16m-7 6h7"
-              ></path>
-            </svg>
-          </button>
+    <header
+      ref={header}
+      className={open ? "frosted" : surface}
+      data-hidden={hidden && !open}
+      onFocus={() => setHidden(false)}
+      onKeyDown={event => {
+        if (event.key === "Escape" && open) {
+          setOpen(false);
+          toggle.current.focus();
+        }
+      }}
+      onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+      onClick={handleLink}
+    >
+      <div className="shell nav-bar">
+        <Logo />
+        <button className="menu-toggle" ref={toggle} aria-label={open ? "Close menu" : "Open menu"}
+          aria-expanded={open} aria-controls="navigation" onClick={event => {
+            event.currentTarget.focus({ preventScroll: true });
+            pendingHash.current = null;
+            setOpen(!open);
+          }}>
+          <span aria-hidden="true" />
+        </button>
+        <nav ref={menu} id="navigation" aria-label="Main" className={open ? "expanded" : ""}>
+          {links.map(([id, label], index) => <a key={id} href={"#" + id}
+            style={{ "--enter-order": index, "--exit-order": links.length - 1 - index }}
+            aria-current={active === id ? "location" : undefined}>
+            <span className="menu-index" aria-hidden="true">0{index + 1}</span>
+            {label}
+            <FiArrowUpRight aria-hidden="true" />
+          </a>)}
         </nav>
-      </header>
-
-      <div
-        ref={mobileNavRef}
-        id="mobile-menu"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Site menu"
-        style={{ clipPath: MOBILE_NAV_CLOSED }}
-        className={`px-[5%] fixed inset-0 ${Z_MOBILE_NAV} w-full bg-ink flex flex-col justify-between py-8`}
-      >
-        <div className="flex items-center justify-between">
-          <Logo className="text-2xl tracking-[0.02em] text-paper" />
-          <button
-            ref={crossRef}
-            className="cursor-pointer lg:hidden flex items-center gap-2"
-            aria-label="Close menu"
-          >
-            <span className="eyebrow text-paper/50">Close</span>
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              className="h-8 w-8"
-            >
-              <path
-                d="M6.99486 7.00636C6.60433 7.39689 6.60433 8.03005 6.99486 8.42058L10.58 12.0057L6.99486 15.5909C6.60433 15.9814 6.60433 16.6146 6.99486 17.0051C7.38538 17.3956 8.01855 17.3956 8.40907 17.0051L11.9942 13.4199L15.5794 17.0051C15.9699 17.3956 16.6031 17.3956 16.9936 17.0051C17.3841 16.6146 17.3841 15.9814 16.9936 15.5909L13.4084 12.0057L16.9936 8.42059C17.3841 8.03007 17.3841 7.3969 16.9936 7.00638C16.603 6.61585 15.9699 6.61585 15.5794 7.00638L11.9942 10.5915L8.40907 7.00636C8.01855 6.61584 7.38538 6.61584 6.99486 7.00636Z"
-                fill="#CCFF00"
-              />
-            </svg>
-          </button>
-        </div>
-
-        <div ref={mobileLinksRef} className="flex flex-col items-center gap-3">
-          {NAV_LINKS.map((link) => (
-            <a
-              key={link.label}
-              href={`#${link.id}`}
-              onClick={(event) => {
-                event.preventDefault();
-                goToSectionFromMenu(link.id);
-              }}
-              className="font-bebas-neue text-5xl uppercase text-paper/90 hover:text-lime transition-colors duration-300"
-            >
-              {link.label}
-            </a>
-          ))}
-        </div>
-
-        <div className="flex flex-col gap-6">
-          <button
-            ref={btnMobileRef}
-            className="w-full bg-lime text-ink py-4 text-xs font-bold uppercase tracking-[0.2em] cursor-pointer"
-          >
-            Begin Your Journey
-          </button>
-          <p ref={mobileDescRef} className="eyebrow text-paper/40 text-center">
-            Elite coaching, world-class equipment, and a community built on
-            discipline.
-          </p>
-        </div>
+        <a href="#pricing" className="action dark">Join now <FiArrowUpRight /></a>
       </div>
-    </>
+    </header>
   );
-};
-
-export default Nav;
+}
