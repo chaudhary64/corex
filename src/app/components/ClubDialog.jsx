@@ -7,7 +7,7 @@ import { SlideControls } from "./Hero";
 function Tour() {
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(() => !prefersReduced());
-  const space = spaces[index];
+
 
   useEffect(() => {
     if (!playing) return;
@@ -17,11 +17,21 @@ function Tour() {
 
   return (
     <div className="tour">
-      <img key={index} src={`/club/${space.photo}.webp`} alt={space.name} />
+      <div className="tour-photos">
+        {spaces.map((space, i) => (
+          <img key={space.photo} src={`/club/${space.photo}.webp`} alt={space.name} aria-hidden={i !== index} />
+        ))}
+      </div>
       <div className="dialog-body">
         <p className="kicker">Club tour</p>
-        <h2 id="dialog-title">{space.name}</h2>
-        <p>{space.detail}</p>
+        <div className="tour-copy">
+          {spaces.map((space, i) => (
+            <div key={space.photo} aria-hidden={i !== index}>
+              <h2 id={i === index ? "dialog-title" : undefined}>{space.name}</h2>
+              <p>{space.detail}</p>
+            </div>
+          ))}
+        </div>
         <div className="tour-controls">
           <SlideControls label="space" index={index} count={spaces.length}
             onChange={next => { setIndex(next); setPlaying(false); }} />
@@ -104,7 +114,7 @@ export default function ClubDialog({ view, onClose, onVisit }) {
   }, []);
 
   return (
-    <dialog aria-labelledby="dialog-title" ref={dialog} onCancel={onClose}
+    <dialog data-lenis-prevent aria-labelledby="dialog-title" ref={dialog} onCancel={onClose}
       onClick={event => { if (event.target === dialog.current) onClose(); }}>
       <div key={type}>
         <button className="close circle" aria-label="Close" onClick={onClose}><FiX /></button>

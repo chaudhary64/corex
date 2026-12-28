@@ -54,29 +54,42 @@ export default function Nav() {
     const bar = header.current;
     let previous = window.scrollY;
     let travel = 0;
+    let height, maxY, heroEnd, starts;
+
+    // Read layout only when the page changes size, never for each wheel tick.
+    function measure() {
+      height = bar.offsetHeight;
+      maxY = document.documentElement.scrollHeight - window.innerHeight;
+      heroEnd = sections[0].getBoundingClientRect().bottom + window.scrollY;
+      starts = sections.map(section => section.getBoundingClientRect().top + window.scrollY - height - 24);
+      trackSection();
+    }
 
     function trackSection() {
-      const height = bar.offsetHeight;
-      const y = Math.max(0, Math.min(window.scrollY, document.documentElement.scrollHeight - window.innerHeight));
+      const y = Math.max(0, Math.min(window.scrollY, maxY));
       const delta = y - previous;
       previous = y;
       // Accumulate small trackpad movements, restarting when direction changes.
       if (delta * travel < 0) travel = 0;
       travel += delta;
-      const heroBottom = sections[0].getBoundingClientRect().bottom;
+      const heroBottom = heroEnd - y;
       if (heroBottom > 0 || travel <= -12) setHidden(false);
       else if (delta > 0 && (heroBottom + delta > 0 || travel >= height)) setHidden(true);
 
       setSurface(heroBottom <= height ? "frosted" : y > 30 ? "over-hero" : "");
-      const current = sections.filter(section => section.getBoundingClientRect().top <= height + 24);
-      setActive(current.at(-1)?.id ?? "home");
+      const current = starts.findLastIndex(start => start <= y);
+      setActive(sections[current]?.id ?? "home");
     }
-    trackSection();
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    observer.observe(document.body);
+    measure();
     window.addEventListener("scroll", trackSection, { passive: true });
-    window.addEventListener("resize", trackSection);
+    window.addEventListener("resize", measure);
     return () => {
       window.removeEventListener("scroll", trackSection);
-      window.removeEventListener("resize", trackSection);
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
     };
   }, []);
 
@@ -107,7 +120,7 @@ export default function Nav() {
           }}>
           <span aria-hidden="true" />
         </button>
-        <nav ref={menu} id="navigation" aria-label="Main" className={open ? "expanded" : ""}>
+        <nav data-lenis-prevent={open ? "" : undefined} ref={menu} id="navigation" aria-label="Main" className={open ? "expanded" : ""}>
           {links.map(([id, label], index) => <a key={id} href={"#" + id}
             style={{ "--enter-order": index, "--exit-order": links.length - 1 - index }}
             aria-current={active === id ? "location" : undefined}>

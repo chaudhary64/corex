@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FiArrowUpRight, FiPause, FiPlay } from "react-icons/fi";
 import { prefersReduced } from "../utils/motion";
+import useHomeMotion from "../utils/useHomeMotion";
 import Nav from "./ui/Nav";
 import Footer from "./ui/Footer";
 import Hero, { SlideControls } from "./Hero";
@@ -15,7 +16,7 @@ function Cards({ items, onSelect }) {
     <div className="tiles">
       {items.map(item => (
         <button className="tile" key={item.name} onClick={() => onSelect(item)}>
-          <img src={`/club/${item.photo}.webp`} loading="lazy" alt="" />
+          <img src={`/club/${item.photo}.webp`} loading="lazy" decoding="async" alt="" />
           {item.duration && <small>{item.duration} min</small>}
           <span>{item.name}</span>
           <span className="circle"><FiArrowUpRight /></span>
@@ -48,7 +49,7 @@ function Stories() {
     <section id="experiences" className="shell split stories block-space">
       <div>
         <h2 className="kicker">Member stories</h2>
-        <SlideControls label="story" index={index} count={testimonialsData.length} onChange={setIndex} playing={playing}>
+        <SlideControls label="story" index={index} count={testimonialsData.length} onChange={next => { setIndex(next); setPlaying(false); }} playing={playing}>
           <button className="circle" aria-label={playing ? "Pause stories" : "Play stories"}
             onClick={() => setPlaying(!playing)}>
             {playing ? <FiPause /> : <FiPlay />}
@@ -59,7 +60,7 @@ function Stories() {
         {testimonialsData.map(({ quote, name, imgSrc }, i) => (
           <figure key={name} aria-hidden={index !== i}>
             <blockquote>“{quote}”</blockquote>
-            <figcaption><img src={imgSrc} alt="" loading="lazy" />{name}</figcaption>
+            <figcaption><img src={imgSrc} alt="" loading="lazy" decoding="async" />{name}</figcaption>
           </figure>
         ))}
       </div>
@@ -68,6 +69,9 @@ function Stories() {
 }
 
 export default function Home() {
+  const main = useRef(null);
+  const closing = useRef(null);
+  useHomeMotion(main, closing);
   const [view, setView] = useState(null);
   const openTour = () => setView({ type: "tour" });
   const openVisit = () => setView({ type: "visit" });
@@ -76,7 +80,7 @@ export default function Home() {
   return (
     <>
       <Nav />
-      <main>
+      <main ref={main}>
         <Hero onTour={openTour} onVisit={openVisit} />
         <section id="programs" className="shell block-space">
           <p className="kicker">Training programs</p>
@@ -86,7 +90,7 @@ export default function Home() {
         <section id="trainers" className="club">
           <div className="shell block-space">
             <button className="club-image" onClick={openTour} aria-label="Play club tour">
-              <img src="/club/club-overview.webp" loading="lazy" alt="Members training beside a sunlit turf lane lined with free weights and squat racks" />
+              <img src="/club/club-overview.webp" loading="lazy" decoding="async" alt="Members training beside a sunlit turf lane lined with free weights and squat racks" />
               <span className="circle"><FiPlay fill="currentColor" /></span>
             </button>
             <div>
@@ -121,7 +125,7 @@ export default function Home() {
           <div>{faqData.map(item => <Faq key={item.id} {...item} />)}</div>
         </section>
       </main>
-      <Footer onVisit={openVisit} />
+      <Footer closing={closing} onVisit={openVisit} />
       {view && <ClubDialog view={view} onClose={() => setView(null)}
         onVisit={program => setView({ type: "visit", program })} />}
     </>

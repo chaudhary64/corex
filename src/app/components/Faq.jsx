@@ -3,7 +3,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useRef, useState } from "react";
 import { FiPlus } from "react-icons/fi";
-import { DUR, EASE, START, prefersReduced } from "@/app/utils/motion";
+import { EASE, prefersReduced } from "@/app/utils/motion";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -39,24 +39,18 @@ const Faq = ({ id, question, answer }) => {
         {
           height: "auto",
           autoAlpha: 1,
-          duration: prefersReduced() ? DUR.micro : DUR.state,
+          duration: .36,
         },
       );
 
-    gsap.set(borderRef.current, { scaleX: 0, transformOrigin: "0% 50%" });
-    gsap.to(borderRef.current, {
-      scaleX: 1,
-      duration: prefersReduced() ? DUR.quick : DUR.wipe,
-      ease: EASE.out,
-      // Each row carries its own cascade, capped so a long list does not end up
-      // drawing its last rule half a second late.
-      delay: Math.min((id - 1) * 0.1, 0.5),
-      scrollTrigger: {
-        trigger: containerRef.current,
-        start: START.item,
-        once: true,
-      },
+    const media = gsap.matchMedia();
+    media.add("(prefers-reduced-motion: no-preference)", () => {
+      gsap.from(borderRef.current, {
+        scaleX: 0, transformOrigin: "left", duration: .6, ease: EASE.out,
+        scrollTrigger: { trigger: containerRef.current, start: "top 95%", once: true },
+      });
     });
+    return () => media.revert();
   }, []);
 
   useGSAP(() => {
@@ -64,7 +58,8 @@ const Faq = ({ id, question, answer }) => {
     if (!tl) return;
 
     // Closing runs faster than opening.
-    if (isOpen) tl.timeScale(1).play();
+    if (prefersReduced()) tl.progress(isOpen ? 1 : 0).pause();
+    else if (isOpen) tl.timeScale(1).play();
     else tl.timeScale(1.6).reverse();
   }, [isOpen]);
 
@@ -95,6 +90,7 @@ const Faq = ({ id, question, answer }) => {
       <div
         ref={panelRef}
         id={`faq-panel-${id}`}
+        aria-hidden={!isOpen}
         className="accordion-panel"
       >
         <div className="pt-3 pb-2 max-w-2xl leading-relaxed text-ink/70">

@@ -26,7 +26,7 @@ export function SlideControls({ index, count, onChange, label, playing, children
       {children}
       <span className="counter" aria-live={playing ? "off" : "polite"}>
         {String(index + 1).padStart(2,"0")}
-        <span className="track"><i style={{width: ((index + 1) / count) * 100 + "%"}} /></span>
+        <span className="track"><i style={{transform: "scaleX(" + (index + 1) / count + ")"}} /></span>
         <span>{String(count).padStart(2,"0")}</span>
       </span>
     </div>
@@ -43,13 +43,14 @@ function Pulse({ bpm, neck }) {
     const image = photo.querySelector('img[aria-hidden="false"]');
 
     function positionPointer() {
-      const frame = image.getBoundingClientRect();
+      // Use layout coordinates so the portrait's temporary scale can't shift the marker.
+      const frame = photo.getBoundingClientRect();
       const box = panel.getBoundingClientRect();
       // Neck coordinates use the 1536 × 1024 source, cropped from the top left.
-      const scale = Math.max(frame.width / 1536, frame.height / 1024);
+      const scale = Math.max(image.offsetWidth / 1536, image.offsetHeight / 1024);
       setPoint({
         x: frame.left + neck[0] * scale - box.left,
-        y: frame.top + neck[1] * scale - box.top,
+        y: frame.top + image.offsetTop + neck[1] * scale - box.top,
         end: box.width * .18,
         size: Math.min(1, box.width / 185),
       });
@@ -69,7 +70,7 @@ function Pulse({ bpm, neck }) {
   return (
     <div ref={card} className="pulse" role="img" aria-label={`Sample heart rate of ${bpm} beats per minute`}>
       {point && (
-        <svg className="leader" fill="none" aria-hidden="true">
+        <svg key={bpm} className="leader" fill="none" aria-hidden="true">
           <path d={`M${point.x} ${point.y} H${point.x + (point.end - point.x) * .35} L${point.end} 0`} stroke="white" strokeOpacity=".8"/>
           <g transform={`translate(${point.x} ${point.y}) scale(${point.size})`}>
             <circle r="16" stroke="white" strokeOpacity=".6"/>
@@ -89,7 +90,14 @@ function Pulse({ bpm, neck }) {
 
 export default function Hero({ onTour, onVisit }) {
   const [index, setIndex] = useState(0);
-  const playing = !prefersReduced();
+  const hero = useRef(null);
+  const [visible, setVisible] = useState(true);
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
+    observer.observe(hero.current);
+    return () => observer.disconnect();
+  }, []);
+  const playing = visible && !prefersReduced();
   useEffect(() => {
     if (!playing) return;
     const timer = setTimeout(() => setIndex((index + 1) % athletes.length), 5000);
@@ -99,11 +107,14 @@ export default function Hero({ onTour, onVisit }) {
   const athlete = athletes[index];
   return (
     <>
-      <section id="home" className="hero" aria-label="CoreX Training Club">
+      <section ref={hero} id="home" className="hero" aria-label="CoreX Training Club">
         <div className="shell hero-inner">
           <div className="hero-copy">
             <p className="kicker">Premium training club</p>
-            <h1>Find your<br/>strength</h1>
+            <h1 aria-label="Find your strength">
+              <span><span>Find your</span></span>
+              <span><span>strength</span></span>
+            </h1>
             <p className="intro">Expert coaching, world-class equipment, and a community that pushes you further.</p>
             <div className="actions">
               <button className="action primary" onClick={onVisit}>Start for free <FiArrowUpRight /></button>
@@ -117,7 +128,7 @@ export default function Hero({ onTour, onVisit }) {
               <img key={alt} src={`/athlete-${i}.webp`} alt={alt} aria-hidden={index !== i}
                 fetchPriority={i === 0 ? "high" : "low"} />
             ))}
-            <Pulse key={athlete.bpm} bpm={athlete.bpm} neck={athlete.neck} />
+            <Pulse bpm={athlete.bpm} neck={athlete.neck} />
           </div>
           <SlideControls index={index} count={athletes.length} onChange={setIndex} label="athlete"
             playing={playing} />
