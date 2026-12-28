@@ -197,17 +197,18 @@ h1 {
 }
 .photo img {
   position: absolute;
-  width: 100%; height: 100%;
+  bottom: 0;
+  width: 100%; height: 94%;
   object-fit: cover;
-  object-position: left center;
-  mask-image: linear-gradient(90deg,transparent,#000 9%);
+  object-position: left top;
+  mask-image: linear-gradient(90deg,transparent,#000 7%),linear-gradient(transparent,#000 5%);
+  mask-composite: intersect;
   transition: opacity .65s ease-in-out;
 }
 .photo img[aria-hidden="true"] { opacity: 0; }
-.photo img:first-child {
-  top: 6%; height: 94%;
-  mask-image: linear-gradient(90deg,transparent,#000 7%),linear-gradient(transparent,#000 2%);
-  mask-composite: intersect;
+@media (width > 740px) {
+  /* Carry the hero texture behind the sticky nav. */
+  .photo::before { top: calc(-1 * var(--header)); }
 }
 @keyframes reveal { from { opacity: .35; } }
 .pulse {
@@ -224,7 +225,7 @@ h1 {
   box-shadow: 0 12px 32px #0002;
   backdrop-filter: blur(18px);
 }
-.leader { position: absolute; width: 55%; bottom: 100%; right: 82%; }
+.leader { position: absolute; top: -1px; left: -1px; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .pulse-label { gap: .6em; font-weight: 500; }
 .pulse-label svg { color: #ff6035; font-size: 1.3em; }
 .pulse-reading { gap: .6em; align-items: baseline; color: #dedede; font-weight: 550; margin-top: .45em; }
@@ -353,7 +354,6 @@ dialog::backdrop { background: #090909a8; backdrop-filter: blur(5px); }
   .tour-link { gap: 8px; }
   .photo { width: 57vw; }
   .pulse { font-size: 11px; width: 150px; bottom: 9%; }
-  .leader { width: 40%; right: 65%; }
   .stats dl > div { padding-left: 7vw; }
   .stats svg { left: 2vw; }
   .stats dt { font-size: 12px; }
@@ -440,13 +440,11 @@ dialog::backdrop { background: #090909a8; backdrop-filter: blur(5px); }
     position: relative; right: auto; margin: 12px calc(-1 * var(--gutter)) 0;
     width: auto; height: min(76vw,420px);
   }
-  .photo img { top: 0; height: 100%; mask-image: linear-gradient(transparent,#000 12%); }
-  .photo img:first-child { top: 5%; height: 95%; mask-image: linear-gradient(transparent,#000 3%); }
+  .photo img { height: 95%; mask-image: linear-gradient(transparent,#000 3%); }
   .pulse { right: 5vw; bottom: 7%; width: clamp(113px,30vw,150px); font-size: clamp(10px,2.45vw,12px); border-radius: 12px; padding: 1em 1.1em; }
   .pulse-reading strong { font-size: 2.2em; }
   .pulse-label { gap: .4em; }
   .graph { margin-top: .4em; }
-  .leader { width: 44%; right: 75%; }
   .hero .controls { position: absolute; bottom: 6%; gap: 8px; }
   .hero .circle { background: #ffffffed; }
   .hero .counter { display: none; }

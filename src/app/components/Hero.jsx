@@ -1,12 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { FiArrowLeft, FiArrowRight, FiArrowUpRight, FiHeart, FiPlay } from "react-icons/fi";
 import { prefersReduced } from "../utils/motion";
 import { LuDumbbell, LuUsersRound, LuMaximize, LuMedal } from "react-icons/lu";
 
 const athletes = [
-  { alt: "Sprinter driving forward", bpm: 164 },
-  { alt: "Boxer throwing a punch", bpm: 152 },
-  { alt: "Athlete working the battle ropes", bpm: 158 },
+  { alt: "Sprinter driving forward", bpm: 164, neck: [608, 510] },
+  { alt: "Boxer throwing a punch", bpm: 152, neck: [700, 510] },
+  { alt: "Athlete working the battle ropes", bpm: 158, neck: [745, 441] },
 ];
 
 const stats = [
@@ -33,15 +33,51 @@ export function SlideControls({ index, count, onChange, label, playing, children
   );
 }
 
-function Pulse({ bpm }) {
+function Pulse({ bpm, neck }) {
+  const card = useRef(null);
+  const [point, setPoint] = useState(null);
+
+  useLayoutEffect(() => {
+    const panel = card.current;
+    const photo = panel.parentElement;
+    const image = photo.querySelector('img[aria-hidden="false"]');
+
+    function positionPointer() {
+      const frame = image.getBoundingClientRect();
+      const box = panel.getBoundingClientRect();
+      // Neck coordinates use the 1536 × 1024 source, cropped from the top left.
+      const scale = Math.max(frame.width / 1536, frame.height / 1024);
+      setPoint({
+        x: frame.left + neck[0] * scale - box.left,
+        y: frame.top + neck[1] * scale - box.top,
+        end: box.width * .18,
+        size: Math.min(1, box.width / 185),
+      });
+    }
+
+    positionPointer();
+    const observer = new ResizeObserver(positionPointer);
+    observer.observe(image);
+    observer.observe(panel);
+    window.addEventListener("resize", positionPointer);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", positionPointer);
+    };
+  }, [neck]);
+
   return (
-    <div className="pulse" role="img" aria-label={`Sample heart rate of ${bpm} beats per minute`}>
-      <svg className="leader" viewBox="0 0 104 80" fill="none" aria-hidden="true">
-        <path d="M18 18h30l55 61" stroke="white" strokeOpacity=".8"/>
-        <circle cx="18" cy="18" r="16" stroke="white" strokeOpacity=".6"/>
-        <circle cx="18" cy="18" r="10" fill="#ff481a" opacity=".36"/>
-        <circle cx="18" cy="18" r="5" fill="#ff481a" stroke="white" strokeWidth="1.5"/>
-      </svg>
+    <div ref={card} className="pulse" role="img" aria-label={`Sample heart rate of ${bpm} beats per minute`}>
+      {point && (
+        <svg className="leader" fill="none" aria-hidden="true">
+          <path d={`M${point.x} ${point.y} H${point.x + (point.end - point.x) * .35} L${point.end} 0`} stroke="white" strokeOpacity=".8"/>
+          <g transform={`translate(${point.x} ${point.y}) scale(${point.size})`}>
+            <circle r="16" stroke="white" strokeOpacity=".6"/>
+            <circle r="10" fill="#ff481a" opacity=".36"/>
+            <circle r="5" fill="#ff481a" stroke="white" strokeWidth="1.5"/>
+          </g>
+        </svg>
+      )}
       <div className="pulse-label"><FiHeart fill="currentColor" /> Heart rate</div>
       <div className="pulse-reading"><strong>{bpm}</strong> BPM</div>
       <svg className="graph" viewBox="0 0 172 40" fill="none" aria-hidden="true">
@@ -81,7 +117,7 @@ export default function Hero({ onTour, onVisit }) {
               <img key={alt} src={`/athlete-${i}.webp`} alt={alt} aria-hidden={index !== i}
                 fetchPriority={i === 0 ? "high" : "low"} />
             ))}
-            <Pulse key={athlete.bpm} bpm={athlete.bpm} />
+            <Pulse key={athlete.bpm} bpm={athlete.bpm} neck={athlete.neck} />
           </div>
           <SlideControls index={index} count={athletes.length} onChange={setIndex} label="athlete"
             playing={playing} />
