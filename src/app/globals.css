@@ -50,20 +50,9 @@ header[data-hidden="true"]:not(:has(:focus-visible)) {
   transition: transform .28s cubic-bezier(.4,0,.2,1), background-color .18s, border-color .18s;
 }
 header:has(:focus-visible) { transition: none; }
-/* Keep the controls readable over the portraits without a hard lower edge. */
-header::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 -30%;
-  background: linear-gradient(#fafafafa, #fafafaf2 54%, transparent);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity .18s;
-}
-header.over-hero:is([data-hidden="false"], :has(:focus-visible))::before { opacity: 1; }
+header.over-hero,
 header.frosted {
-  background: rgb(255 255 255 / 96%);
+  background: #fff;
   border-color: rgb(0 0 0 / 8%);
 }
 .nav-bar, nav, .action, .brand, .actions, .tour-link, .controls, .counter, .circle, .kicker,
