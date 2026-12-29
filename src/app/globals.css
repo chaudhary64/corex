@@ -265,12 +265,20 @@ h2 + p, .dialog-body p:not(.kicker) { line-height: 1.65; color: #515151; max-wid
 .stories .track { width: clamp(32px, 5vw, 74px); }
 .stories .counter { gap: 8px; margin-left: 4px; }
 .story-slides, .tour-copy, .tour-photos { display: grid; }
-.stories figure { min-height: 190px; }
-.stories figure, .tour-copy > div {
+.stories figure {
+  grid-area: 1 / 1;
+  min-height: 190px;
+}
+.stories figure:not(:first-child) { opacity: 0; }
+.stories figure[aria-hidden="true"] {
+  pointer-events: none;
+  user-select: none;
+}
+.tour-copy > div {
   grid-area: 1 / 1;
   transition: opacity .23s ease-out .07s, translate .36s cubic-bezier(.2,.75,.2,1) .07s;
 }
-.stories figure[aria-hidden="true"], .tour-copy > div[aria-hidden="true"] {
+.tour-copy > div[aria-hidden="true"] {
   opacity: 0; translate: 0 8px; pointer-events: none; user-select: none;
   transition: opacity .09s ease-in, translate 0s .09s;
 }

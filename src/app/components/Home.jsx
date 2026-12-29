@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import gsap from "gsap";
 import { FiArrowUpRight, FiPause, FiPlay } from "react-icons/fi";
 import { prefersReduced } from "../utils/motion";
 import useHomeMotion from "../utils/useHomeMotion";
@@ -31,6 +32,17 @@ function Stories() {
   const [playing, setPlaying] = useState(() => !prefersReduced());
   const [visible, setVisible] = useState(false);
   const slides = useRef(null);
+
+  useLayoutEffect(() => {
+    // Fade every quote on the same curve so their opacities sum to one.
+    const fade = gsap.to(slides.current.children, {
+      opacity: i => i === index ? 1 : 0,
+      duration: prefersReduced() ? 0 : .48,
+      ease: "power1.inOut",
+    });
+    // Preserve the current blend if another click interrupts the transition.
+    return () => fade.kill();
+  }, [index]);
 
   useEffect(() => {
     const observer = new IntersectionObserver(([entry]) => {
