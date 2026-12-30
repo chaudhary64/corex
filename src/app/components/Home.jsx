@@ -1,10 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import gsap from "gsap";
+import { useEffect, useRef, useState } from "react";
 import { FiArrowUpRight, FiPause, FiPlay } from "react-icons/fi";
-import { prefersReduced } from "../utils/motion";
+import useSlideSwipe from "../utils/useSlideSwipe";
+import useAutoplay from "../utils/useAutoplay";
+import useSlideProgress from "../utils/useSlideProgress";
 import useHomeMotion from "../utils/useHomeMotion";
 import Nav from "./ui/Nav";
 import Footer from "./ui/Footer";
+import RevealHeading from "./ui/RevealHeading";
 import Hero, { SlideControls } from "./Hero";
 import Faq from "./Faq";
 import PricingCard from "./PricingCard";
@@ -18,6 +20,7 @@ function Cards({ items, onSelect }) {
       {items.map(item => (
         <button className="tile" key={item.name} onClick={() => onSelect(item)}>
           <img src={`/club/${item.photo}.webp`} loading="lazy" decoding="async" alt="" />
+          {items === programs && <i className="tile-cover" aria-hidden="true" />}
           {item.duration && <small>{item.duration} min</small>}
           <span>{item.name}</span>
           <span className="circle"><FiArrowUpRight /></span>
@@ -27,22 +30,13 @@ function Cards({ items, onSelect }) {
   );
 }
 
-function Stories() {
+function Stories({ suspended }) {
   const [index, setIndex] = useState(0);
-  const [playing, setPlaying] = useState(() => !prefersReduced());
+  const [playing, setPlaying] = useAutoplay();
+  const changeSlide = next => { setIndex(next); setPlaying(false); };
+  const swipe = useSlideSwipe(index, testimonialsData.length, changeSlide);
   const [visible, setVisible] = useState(false);
   const slides = useRef(null);
-
-  useLayoutEffect(() => {
-    // Fade every quote on the same curve so their opacities sum to one.
-    const fade = gsap.to(slides.current.children, {
-      opacity: i => i === index ? 1 : 0,
-      duration: prefersReduced() ? 0 : .48,
-      ease: "power1.inOut",
-    });
-    // Preserve the current blend if another click interrupts the transition.
-    return () => fade.kill();
-  }, [index]);
 
   useEffect(() => {
     const observer = new IntersectionObserver(([entry]) => {
@@ -52,23 +46,20 @@ function Stories() {
     return () => observer.disconnect();
   }, []);
 
-  useEffect(() => {
-    if (!playing || !visible) return;
-    const timer = setTimeout(() => setIndex((index + 1) % testimonialsData.length), 6000);
-    return () => clearTimeout(timer);
-  }, [index, playing, visible]);
+  const progress = useSlideProgress(index, setIndex, testimonialsData.length, playing && visible && !suspended, 6);
+
   return (
     <section id="experiences" className="shell split stories block-space">
       <div>
         <h2 className="kicker">Member stories</h2>
-        <SlideControls label="story" index={index} count={testimonialsData.length} onChange={next => { setIndex(next); setPlaying(false); }} playing={playing}>
+        <SlideControls label="story" progressRef={progress} index={index} count={testimonialsData.length} onChange={changeSlide} playing={playing} announce={false}>
           <button className="circle" aria-label={playing ? "Pause stories" : "Play stories"}
             onClick={() => setPlaying(!playing)}>
             {playing ? <FiPause /> : <FiPlay />}
           </button>
         </SlideControls>
       </div>
-      <div ref={slides} className="story-slides" aria-live={playing ? "off" : "polite"}>
+      <div ref={slides} className="story-slides" {...swipe} aria-live={playing ? "off" : "polite"}>
         {testimonialsData.map(({ quote, name, imgSrc }, i) => (
           <figure key={name} aria-hidden={index !== i}>
             <blockquote>“{quote}”</blockquote>
@@ -93,10 +84,10 @@ export default function Home() {
     <>
       <Nav />
       <main ref={main}>
-        <Hero onTour={openTour} onVisit={openVisit} />
+        <Hero suspended={!!view} onTour={openTour} onVisit={openVisit} />
         <section id="programs" className="shell block-space">
           <p className="kicker">Training programs</p>
-          <h2>Choose your track</h2>
+          <RevealHeading>Choose your track</RevealHeading>
           <Cards items={programs} onSelect={openDetail} />
         </section>
         <section id="trainers" className="club">
@@ -113,7 +104,7 @@ export default function Home() {
             </div>
           </div>
         </section>
-        <Stories />
+        <Stories suspended={!!view} />
         <section id="pricing" className="shell block-space divided">
           <p className="kicker">Membership</p>
           <h2>Find your plan</h2>
@@ -138,8 +129,7 @@ export default function Home() {
         </section>
       </main>
       <Footer closing={closing} onVisit={openVisit} />
-      {view && <ClubDialog view={view} onClose={() => setView(null)}
-        onVisit={program => setView({ type: "visit", program })} />}
+      {view && <ClubDialog view={view} onClose={() => setView(null)} />}
     </>
   );
 }

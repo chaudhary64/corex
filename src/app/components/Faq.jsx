@@ -12,9 +12,7 @@ const Faq = ({ id, question, answer }) => {
 
   const [isOpen, setIsOpen] = useState(false);
 
-  const containerRef = useRef(null);
   const panelRef = useRef(null);
-  const borderRef = useRef(null);
   const openTl = useRef(null);
 
   const toggle = () => setIsOpen((prev) => !prev);
@@ -39,18 +37,10 @@ const Faq = ({ id, question, answer }) => {
         {
           height: "auto",
           autoAlpha: 1,
-          duration: .36,
+          duration: .25,
         },
       );
 
-    const media = gsap.matchMedia();
-    media.add("(prefers-reduced-motion: no-preference)", () => {
-      gsap.from(borderRef.current, {
-        scaleX: 0, transformOrigin: "left", duration: .6, ease: EASE.out,
-        scrollTrigger: { trigger: containerRef.current, start: "top 95%", once: true },
-      });
-    });
-    return () => media.revert();
   }, []);
 
   useGSAP(() => {
@@ -66,7 +56,6 @@ const Faq = ({ id, question, answer }) => {
   return (
     <div className="py-5">
       <button
-        ref={containerRef}
         onClick={toggle}
         aria-expanded={isOpen}
         aria-controls={`faq-panel-${id}`}
@@ -77,7 +66,7 @@ const Faq = ({ id, question, answer }) => {
           {question}
         </span>
         <span
-          className={`shrink-0 w-9 h-9 rounded-full border border-ink flex items-center justify-center transition-all duration-300 ${
+          className={`shrink-0 w-9 h-9 rounded-full border border-ink flex items-center justify-center transition-[rotate,background-color,border-color,color] duration-200 ease-out ${
             isOpen
               ? "bg-accent rotate-45 border-accent"
               : "group-hover:bg-ink group-hover:text-accent"
@@ -98,7 +87,6 @@ const Faq = ({ id, question, answer }) => {
         </div>
       </div>
       <aside
-        ref={borderRef}
         className="border-b border-hairline w-full"
       ></aside>
     </div>

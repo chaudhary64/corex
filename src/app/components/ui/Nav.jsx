@@ -12,6 +12,12 @@ export default function Nav() {
   const [surface, setSurface] = useState("");
   const [hidden, setHidden] = useState(false);
   const [active, setActive] = useState("home");
+  const hiddenRef = useRef(false);
+  function updateHidden(next) {
+    if (hiddenRef.current === next) return;
+    hiddenRef.current = next;
+    setHidden(next);
+  }
   const toggle = useRef(null);
   const header = useRef(null);
   const menu = useRef(null);
@@ -29,7 +35,7 @@ export default function Nav() {
 
   useEffect(() => {
     if (open || !pendingHash.current) return;
-    // Wait for the actual exit transitions, including the staggered links.
+    // Wait for the actual exit transitions, including interrupted entrances.
     // With reduced motion there are no transitions to wait for.
     const animations = menu.current.getAnimations({ subtree: true });
     let cancelled = false;
@@ -54,6 +60,7 @@ export default function Nav() {
     const bar = header.current;
     let previous = window.scrollY;
     let travel = 0;
+    let lastSurface, lastSection;
     let height, maxY, heroEnd, starts;
 
     // Read layout only when the page changes size, never for each wheel tick.
@@ -73,12 +80,19 @@ export default function Nav() {
       if (delta * travel < 0) travel = 0;
       travel += delta;
       const heroBottom = heroEnd - y;
-      if (heroBottom > 0 || travel <= -12) setHidden(false);
-      else if (delta > 0 && (heroBottom + delta > 0 || travel >= height)) setHidden(true);
+      if (heroBottom > 0 || travel <= -12) updateHidden(false);
+      else if (delta > 0 && (heroBottom + delta > 0 || travel >= height)) updateHidden(true);
 
-      setSurface(heroBottom <= height ? "frosted" : y > 30 ? "over-hero" : "");
+      const nextSurface = heroBottom <= height ? "frosted" : y > 30 ? "over-hero" : "";
+      if (nextSurface !== lastSurface) {
+        lastSurface = nextSurface;
+        setSurface(nextSurface);
+      }
       const current = starts.findLastIndex(start => start <= y);
-      setActive(sections[current]?.id ?? "home");
+      if (current !== lastSection) {
+        lastSection = current;
+        setActive(sections[current]?.id ?? "home");
+      }
     }
     const observer = new ResizeObserver(measure);
     observer.observe(bar);
@@ -98,7 +112,7 @@ export default function Nav() {
       ref={header}
       className={open ? "frosted" : surface}
       data-hidden={hidden && !open}
-      onFocus={() => setHidden(false)}
+      onFocus={() => updateHidden(false)}
       onKeyDown={event => {
         if (event.key === "Escape" && open) {
           setOpen(false);
@@ -122,7 +136,7 @@ export default function Nav() {
         </button>
         <nav data-lenis-prevent={open ? "" : undefined} ref={menu} id="navigation" aria-label="Main" className={open ? "expanded" : ""}>
           {links.map(([id, label], index) => <a key={id} href={"#" + id}
-            style={{ "--enter-order": index, "--exit-order": links.length - 1 - index }}
+            style={{ "--enter-order": index }}
             aria-current={active === id ? "location" : undefined}>
             <span className="menu-index" aria-hidden="true">0{index + 1}</span>
             {label}

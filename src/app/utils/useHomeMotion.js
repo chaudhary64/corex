@@ -35,6 +35,25 @@ function smoothScroll() {
   };
 }
 
+function entrance(trigger) {
+  return gsap.timeline({
+    defaults: { duration: .7, ease: "power3.out", clearProps: "transform,opacity" },
+    scrollTrigger: {
+      trigger, start: "clamp(top 86%)", once: true, fastScrollEnd: true,
+    },
+  });
+}
+
+function revealCopy(group, trigger) {
+  const tl = entrance(trigger);
+  const label = group.querySelector(".kicker");
+  const words = group.querySelectorAll(".word-mask > span");
+  const details = group.querySelectorAll(":scope > .action");
+  if (label) tl.from(label, { opacity: 0, x: -24, duration: .5 }, 0);
+  if (words.length) tl.from(words, { yPercent: 115, stagger: .03, duration: .8 }, .09);
+  if (details.length) tl.from(details, { opacity: 0, y: 24, ease: EASE.out }, .28);
+}
+
 export default function useHomeMotion(main, closing) {
   useGSAP(() => {
     const media = gsap.matchMedia(main);
@@ -49,52 +68,39 @@ export default function useHomeMotion(main, closing) {
           .from(all(".photo"), { opacity: 0, xPercent: 5, duration: 1, ease: "power2.out" }, .19)
           .from(all(".hero .kicker"), { opacity: 0, x: -16, duration: .55 }, .04)
           .from(all("h1 > span > span"), {
-            yPercent: 110, duration: .8, stagger: .105, ease: "power3.out",
+            yPercent: 110, duration: .8, stagger: .03, ease: "power3.out",
           }, 0)
           .from(all(".intro, .actions, .hero .controls"), {
-            opacity: 0, y: 14, duration: .65, stagger: .08,
+            opacity: 0, y: 14, duration: .65, stagger: .03,
           }, .38)
-          .from(all(".pulse"), { opacity: 0, duration: .36 }, .51)
-          .from(all(".stats dl > div"), { opacity: 0, y: 12, duration: .55, stagger: .055 }, .58);
+          .from(all(".pulse"), { opacity: 0, duration: .36 }, .51);
         gsap.ticker.add(() => intro.play(), true);
       }
 
-      function reveal(trigger, targets, options = {}) {
-        gsap.from(targets, {
-          opacity: 0, y: 18, duration: .62, stagger: .065, ease: EASE.out,
-          clearProps: "transform,opacity",
-          ...options,
-          scrollTrigger: { trigger, start: "top 96%", once: true, fastScrollEnd: true },
-        });
-      }
+      revealCopy(all("#programs")[0], all("#programs .kicker")[0]);
+      revealCopy(closing.current, closing.current);
 
-      for (const label of all(".block-space .kicker")) {
-        const copy = label.parentElement.querySelectorAll(":scope > :is(.kicker, h2, p)");
-        reveal(label, copy);
-      }
-      reveal(all(".story-slides")[0], all(".story-slides"));
-      for (const frame of all(".tile, .club-image")) {
-        const image = frame.querySelector("img");
-        gsap.from(image, {
-          scale: 1.065, duration: .85, ease: EASE.out, clearProps: "transform",
-          immediateRender: false,
-          scrollTrigger: {
-            trigger: frame, start: "top bottom", once: true, fastScrollEnd: true,
-            onEnter: self => {
-              // Skip the zoom when flicking past a group of large photos.
-              if (Math.abs(self.getVelocity()) > 1800) self.animation.progress(1);
-            },
-          },
-        });
-        const caption = frame.querySelectorAll("span");
-        reveal(caption[0], caption, { y: 10, duration: .45, stagger: .045 });
-      }
+      if (CSS.supports("animation-timeline: view()")) return;
+      const club = all(".club-image")[0];
+      // The overscan keeps both edges covered throughout the pan.
+      gsap.fromTo(club.querySelector("img"), { yPercent: -6, scale: 1.15 }, {
+        yPercent: 6, scale: 1.15, ease: "none",
+        scrollTrigger: { trigger: club, start: "top bottom", end: "bottom top", scrub: .35 },
+      });
+    });
 
-      // Keep prices and features together, even on a fast jump to membership.
-      for (const card of all("#pricing .tiles > div")) {
-        reveal(card, card, { y: 22, duration: .55 });
-      }
-      reveal(closing.current, closing.current.children, { stagger: .1, y: 20 });
+    media.add({ motion, stacked: "(max-width: 740px)" }, ({ conditions }) => {
+      if (!conditions.motion) return;
+      const grid = main.current.querySelector("#programs .tiles");
+      const row = conditions.stacked ? null : entrance(grid);
+      Array.from(grid.children).forEach((card, index) => {
+        const cover = card.querySelector(".tile-cover");
+        const tl = row ?? entrance(card);
+        gsap.set(cover, { yPercent: 0, y: 0 });
+        tl.to(cover, {
+          yPercent: 100, duration: .9, clearProps: "transform",
+        }, conditions.stacked ? 0 : index * .03);
+      });
     });
     return () => media.revert();
   }, { scope: main });

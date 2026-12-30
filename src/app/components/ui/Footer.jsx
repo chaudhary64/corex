@@ -1,5 +1,6 @@
 import { FiArrowUp, FiArrowUpRight } from "react-icons/fi";
 import Logo from "./Logo";
+import RevealHeading from "./RevealHeading";
 import { links } from "./Nav";
 
 export default function Footer({ onVisit, closing }) {
@@ -7,7 +8,7 @@ export default function Footer({ onVisit, closing }) {
     <footer>
       <div className="shell">
         <div className="closing" ref={closing}>
-          <h2>Your first session<br/>is on us</h2>
+          <RevealHeading breakAfter={3}>Your first session is on us</RevealHeading>
           <button className="action primary" onClick={onVisit}>Start for free <FiArrowUpRight /></button>
         </div>
         <div className="foot-links">

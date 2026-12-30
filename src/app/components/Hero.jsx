@@ -1,6 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { FiArrowLeft, FiArrowRight, FiArrowUpRight, FiHeart, FiPlay } from "react-icons/fi";
+import gsap from "gsap";
+import { FiArrowLeft, FiArrowRight, FiArrowUpRight, FiHeart, FiPause, FiPlay } from "react-icons/fi";
 import { prefersReduced } from "../utils/motion";
+import useSlideSwipe from "../utils/useSlideSwipe";
+import useAutoplay from "../utils/useAutoplay";
+import useSlideProgress from "../utils/useSlideProgress";
 import { LuDumbbell, LuUsersRound, LuMaximize, LuMedal } from "react-icons/lu";
 
 const athletes = [
@@ -16,7 +20,7 @@ const stats = [
   [LuMedal, "12", "+", "Years of coaching"],
 ];
 
-export function SlideControls({ index, count, onChange, label, playing, children }) {
+export function SlideControls({ index, count, onChange, label, playing, announce = !playing, progressRef, children }) {
   return (
     <div className="controls">
       <button className="circle" aria-label={"Previous " + label}
@@ -24,61 +28,78 @@ export function SlideControls({ index, count, onChange, label, playing, children
       <button className="circle" aria-label={"Next " + label}
         onClick={() => onChange((index + 1) % count)}><FiArrowRight /></button>
       {children}
-      <span className="counter" aria-live={playing ? "off" : "polite"}>
+      <span className="counter" aria-live={announce ? "polite" : "off"}>
         {String(index + 1).padStart(2,"0")}
-        <span className="track"><i style={{transform: "scaleX(" + (index + 1) / count + ")"}} /></span>
+        <span className="track">
+          <i ref={progressRef} style={progressRef ? undefined : { transform: `scaleX(${(index + 1) / count})` }} />
+        </span>
         <span>{String(count).padStart(2,"0")}</span>
       </span>
     </div>
   );
 }
 
-function Pulse({ bpm, neck }) {
+const dissolve = { duration: .95, ease: "sine.inOut" };
+
+function Pulse({ bpm, neck, transition }) {
   const card = useRef(null);
-  const [point, setPoint] = useState(null);
 
   useLayoutEffect(() => {
     const panel = card.current;
     const photo = panel.parentElement;
     const image = photo.querySelector('img[aria-hidden="false"]');
 
-    function positionPointer() {
-      // Use layout coordinates so the portrait's temporary scale can't shift the marker.
+    const line = panel.querySelector(".leader path");
+    const marker = panel.querySelector(".leader g");
+    let movement;
+    let target;
+    function positionPointer(animate = false) {
       const frame = photo.getBoundingClientRect();
       const box = panel.getBoundingClientRect();
       // Neck coordinates use the 1536 × 1024 source, cropped from the top left.
       const scale = Math.max(image.offsetWidth / 1536, image.offsetHeight / 1024);
-      setPoint({
-        x: frame.left + neck[0] * scale - box.left,
-        y: frame.top + image.offsetTop + neck[1] * scale - box.top,
-        end: box.width * .18,
-        size: Math.min(1, box.width / 185),
-      });
+      const x = frame.left + neck[0] * scale - box.left;
+      const y = frame.top + image.offsetTop + neck[1] * scale - box.top;
+      const end = box.width * .18;
+      const d = `M${x} ${y} H${x + (end - x) * .35} L${end} 0`;
+      // ResizeObserver also fires on registration. Keep the current tween alive.
+      if (target === d) return;
+      target = d;
+      movement?.kill();
+      const transform = `translate(${x} ${y}) scale(${Math.min(1, box.width / 185)})`;
+      if (animate && line.hasAttribute("d") && !prefersReduced()) {
+        movement = gsap.timeline({ defaults: transition.current })
+          .to(line, { attr: { d } }, 0)
+          .to(marker, { attr: { transform } }, 0);
+      } else {
+        line.setAttribute("d", d);
+        marker.setAttribute("transform", transform);
+      }
     }
 
-    positionPointer();
-    const observer = new ResizeObserver(positionPointer);
+    positionPointer(true);
+    const resize = () => positionPointer();
+    const observer = new ResizeObserver(resize);
     observer.observe(image);
     observer.observe(panel);
-    window.addEventListener("resize", positionPointer);
+    window.addEventListener("resize", resize);
     return () => {
       observer.disconnect();
-      window.removeEventListener("resize", positionPointer);
+      movement?.kill();
+      window.removeEventListener("resize", resize);
     };
-  }, [neck]);
+  }, [neck, transition]);
 
   return (
     <div ref={card} className="pulse" role="img" aria-label={`Sample heart rate of ${bpm} beats per minute`}>
-      {point && (
-        <svg key={bpm} className="leader" fill="none" aria-hidden="true">
-          <path d={`M${point.x} ${point.y} H${point.x + (point.end - point.x) * .35} L${point.end} 0`} stroke="white" strokeOpacity=".8"/>
-          <g transform={`translate(${point.x} ${point.y}) scale(${point.size})`}>
+        <svg className="leader" fill="none" aria-hidden="true">
+          <path stroke="white" strokeOpacity=".8"/>
+          <g>
             <circle r="16" stroke="white" strokeOpacity=".6"/>
             <circle r="10" fill="#ff481a" opacity=".36"/>
             <circle r="5" fill="#ff481a" stroke="white" strokeWidth="1.5"/>
           </g>
         </svg>
-      )}
       <div className="pulse-label"><FiHeart fill="currentColor" /> Heart rate</div>
       <div className="pulse-reading"><strong>{bpm}</strong> BPM</div>
       <svg className="graph" viewBox="0 0 172 40" fill="none" aria-hidden="true">
@@ -88,21 +109,35 @@ function Pulse({ bpm, neck }) {
   );
 }
 
-export default function Hero({ onTour, onVisit }) {
+export default function Hero({ onTour, onVisit, suspended }) {
   const [index, setIndex] = useState(0);
+  const [autoPlay, setAutoPlay] = useAutoplay();
   const hero = useRef(null);
+  const transition = useRef(dissolve);
+  const changeSlide = next => {
+    transition.current = { duration: .25, ease: "power2.out" };
+    setIndex(next);
+    setAutoPlay(false);
+  };
+  const swipe = useSlideSwipe(index, athletes.length, changeSlide);
+  useLayoutEffect(() => {
+    const portraits = hero.current.querySelectorAll(".photo img");
+    // Keep the current blend when another click interrupts the dissolve.
+    const fade = gsap.to(portraits, {
+      opacity: i => i === index ? 1 : 0,
+      ...transition.current,
+      duration: prefersReduced() ? 0 : transition.current.duration,
+    });
+    return () => fade.kill();
+  }, [index]);
   const [visible, setVisible] = useState(true);
   useEffect(() => {
     const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
     observer.observe(hero.current);
     return () => observer.disconnect();
   }, []);
-  const playing = visible && !prefersReduced();
-  useEffect(() => {
-    if (!playing) return;
-    const timer = setTimeout(() => setIndex((index + 1) % athletes.length), 5000);
-    return () => clearTimeout(timer);
-  }, [index, playing]);
+  const playing = autoPlay && visible && !suspended;
+  const progress = useSlideProgress(index, setIndex, athletes.length, playing, 5);
 
   const athlete = athletes[index];
   return (
@@ -123,15 +158,24 @@ export default function Hero({ onTour, onVisit }) {
               </button>
             </div>
           </div>
-          <div className="photo">
+          <div className="photo" {...swipe}>
             {athletes.map(({ alt }, i) => (
               <img key={alt} src={`/athlete-${i}.webp`} alt={alt} aria-hidden={index !== i}
                 fetchPriority={i === 0 ? "high" : "low"} />
             ))}
-            <Pulse bpm={athlete.bpm} neck={athlete.neck} />
+            <Pulse transition={transition} bpm={athlete.bpm} neck={athlete.neck} />
           </div>
-          <SlideControls index={index} count={athletes.length} onChange={setIndex} label="athlete"
-            playing={playing} />
+          <SlideControls index={index} count={athletes.length} progressRef={progress}
+            onChange={changeSlide} label="athlete"
+            playing={playing} announce={!autoPlay}>
+            <button className="circle" aria-label={autoPlay ? "Pause athletes" : "Play athletes"}
+              onClick={() => {
+                transition.current = dissolve;
+                setAutoPlay(!autoPlay);
+              }}>
+              {autoPlay ? <FiPause /> : <FiPlay />}
+            </button>
+          </SlideControls>
         </div>
       </section>
       <div className="stats">

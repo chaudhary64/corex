@@ -12,7 +12,7 @@ const PricingCard = ({
 }) => {
   return (
     <div
-      className={`relative flex flex-col rounded-2xl border p-7 lg:p-8 transition-colors duration-500 ${
+      className={`relative flex flex-col rounded-2xl border p-7 lg:p-8 transition-colors duration-150 ${
         featured
           ? "bg-ink text-paper border-ink"
           : "bg-white border-hairline hover:border-accent/80"
@@ -72,7 +72,7 @@ const PricingCard = ({
       {/* mt-auto keeps every button on the same line when the feature lists differ. */}
       <button
         onClick={onSelect}
-        className={`mt-auto w-full px-8 py-4 text-xs font-bold uppercase tracking-[0.2em] transition-colors duration-300 cursor-pointer ${
+        className={`mt-auto w-full px-8 py-4 text-xs font-bold uppercase tracking-[0.2em] transition-colors duration-150 cursor-pointer ${
           featured
             ? "bg-accent text-ink hover:bg-paper"
             : "border border-ink hover:bg-ink hover:text-white"
